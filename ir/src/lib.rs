@@ -482,6 +482,12 @@ pub struct BasicBlock {
     pub terminator: Instruction,
 }
 
+impl BasicBlock {
+    pub fn instructions_and_terminator(&self) -> impl Iterator<Item = &Instruction> {
+        self.instructions.iter().chain(iter::once(&self.terminator))
+    }
+}
+
 impl DisplayResolved for BasicBlock {
     fn fmt_with(&self, f: &mut fmt::Formatter, interner: &Interner<String>) -> fmt::Result {
         writeln!(f, "\t:{}", self.label.resolved(interner))?;
