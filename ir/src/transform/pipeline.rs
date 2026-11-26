@@ -1,16 +1,21 @@
 use ir::*;
 
-use crate::analysis::dataflow::compute_liveness;
-use crate::analysis::dataflow::compute_reaching_def;
-use crate::analysis::def_use::DefUseChain;
+use crate::transform::constant_fold::run_constant_fold_pass;
+use crate::transform::constant_prop::run_constant_prop_pass;
+use crate::transform::dce::run_dce_pass;
 
 pub fn run_opt_pipeline(prog: &mut Program) {
     for func in &mut prog.functions {
-        let reaching_def = compute_reaching_def(func);
-        let def_use = DefUseChain::new(func, &reaching_def);
-        std::hint::black_box(def_use);
+        loop {
+            let mut modified = false;
 
-        let liveness = compute_liveness(func);
-        std::hint::black_box(liveness);
+            modified |= run_constant_prop_pass(func);
+            modified |= run_constant_fold_pass(func);
+            modified |= run_dce_pass(func);
+
+            if !modified {
+                break;
+            }
+        }
     }
 }

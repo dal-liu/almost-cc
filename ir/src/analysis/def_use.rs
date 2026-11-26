@@ -15,30 +15,29 @@ impl DefUseChain {
 
         for (i, block) in func.basic_blocks.iter().enumerate() {
             for (j, inst) in block.instructions_and_terminator().enumerate() {
-                users.insert(InstId(i, j), HashSet::new());
+                users.entry(InstId(i, j)).or_default();
 
-                for &use_ in inst.uses().filter_map(|val| match val {
-                    Value::Variable(var) => Some(var),
-                    _ => None,
-                }) {
-                    for &def_id in reaching_def.in_[i][j]
-                        .iter()
-                        .map(|idx| reaching_def.interner.resolve(idx))
+                for &def_id in reaching_def.in_[i][j]
+                    .iter()
+                    .map(|idx| reaching_def.interner.resolve(idx))
+                {
+                    let def = if def_id.0 == func.basic_blocks.len() {
+                        func.params[def_id.1].var
+                    } else {
+                        let Some(def_inst) = func.instruction(def_id) else {
+                            continue;
+                        };
+                        let Some(&def) = def_inst.defs() else {
+                            continue;
+                        };
+                        def
+                    };
+
+                    if inst
+                        .uses()
+                        .any(|use_| matches!(use_, Value::Variable(var) if *var == def))
                     {
-                        if def_id.0 == func.basic_blocks.len() {
-                            if func.params[def_id.1].var == use_ {
-                                users.entry(def_id).or_default().insert(InstId(i, j));
-                            }
-                        } else {
-                            if func
-                                .instruction(def_id)
-                                .expect("inst id should be valid")
-                                .defs()
-                                .is_some_and(|&def| def == use_)
-                            {
-                                users.entry(def_id).or_default().insert(InstId(i, j));
-                            }
-                        }
+                        users.entry(def_id).or_default().insert(InstId(i, j));
                     }
                 }
             }
